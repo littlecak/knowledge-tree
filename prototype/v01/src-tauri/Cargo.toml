@@ -1,0 +1,38 @@
+[package]
+name = "knowledge-tree-v01"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "v01_core"
+path = "src/lib.rs"
+
+[[bin]]
+name = "knowledge-tree-v01"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[features]
+default = ["desktop"]
+v05-test = []
+v06-test = []
+d1-02-test = []
+d1-01-test = []
+desktop = ["dep:tauri", "dep:tauri-build"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+jsonschema = { version = "0.38", default-features = false }
+tauri = { version = "2", optional = true , features = [] }
+
+sha2 = "0.10"
+base64 = "0.22"
+notify = "=9.0.0"
+
+[build-dependencies]
+tauri-build = { version = "2", optional = true , features = [] }
+
+

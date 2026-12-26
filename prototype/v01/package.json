@@ -1,0 +1,43 @@
+{
+  "name": "knowledge-tree-v01",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "tauri": "tauri",
+    "test:core": "cargo test --manifest-path src-tauri/Cargo.toml --no-default-features",
+    "test:layout": "node --experimental-strip-types --test tests/layout.test.ts",
+    "test:document": "node --experimental-strip-types --test tests/document.test.ts"
+  },
+  "dependencies": {
+    "@codemirror/commands": "6.11.1",
+    "@codemirror/lang-markdown": "6.5.2",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.43.15",
+    "@dagrejs/dagre": "3.1.3",
+    "@tauri-apps/api": "^2",
+    "@tiptap/core": "3.34.0",
+    "@tiptap/extension-list": "3.34.0",
+    "@tiptap/extension-table": "3.34.0",
+    "@tiptap/pm": "3.34.0",
+    "@tiptap/react": "3.34.0",
+    "@tiptap/starter-kit": "3.34.0",
+    "@xyflow/react": "13.0.2",
+    "d3-hierarchy": "3.1.3",
+    "katex": "0.19.1",
+    "marked": "18.2.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.5",
+    "@types/d3-hierarchy": "3.1.7",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "playwright-core": "^1.56",
+    "typescript": "^5.9",
+    "vite": "8.3.8"
+  }
+}

@@ -1,0 +1,41 @@
+.workspace-registry {
+  margin: 12px 0;
+}
+
+.workspace-registry h3 {
+  margin: 12px 0 6px;
+  font-size: 12px;
+}
+
+.workspace-registry ul {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+  max-height: 230px;
+  overflow: auto;
+}
+
+.workspace-registry li {
+  padding: 8px;
+  border: 1px solid #dbe3eb;
+  border-radius: 5px;
+  background: #f4f7fa;
+  font-size: 12px;
+}
+
+.workspace-registry code, .workspace-registry time {
+  display: block;
+  margin-top: 3px;
+  color: #48637b;
+  font-size: 11px;
+}
+
+.workspace-registry p {
+  margin: 6px 0;
+  font-size: 11px;
+}
+
+.workspace-registry li .actions {
+  margin: 6px 0 0;
+}

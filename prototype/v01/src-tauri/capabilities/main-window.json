@@ -1,0 +1,13 @@
+{
+  "identifier": "main-window",
+  "description": "Normal window close and unsaved-document close protection",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:window:allow-close",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-destroy"
+  ]
+}

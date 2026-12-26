@@ -1,0 +1,19 @@
+.knowledge-tree{height:100%;min-height:620px;display:flex;flex-direction:column}
+.canvas-toolbar{display:flex;justify-content:space-between;gap:12px;padding:12px;border-bottom:1px solid #dbe3eb;flex-wrap:wrap}
+.layout-switcher,.canvas-actions{display:flex;gap:6px;align-items:center}
+.canvas-toolbar button{font-size:13px;padding:8px 10px;background:#edf3f8;color:#25445e}
+.layout-switcher button[aria-pressed="true"]{background:#1d5d89;color:white}
+.canvas-toolbar select{width:120px;margin:0;padding:7px;font-size:12px}
+.flow-surface{flex:1;position:relative;min-height:520px;background:#f8fafc}
+.flow-surface .react-flow{position:absolute;inset:0}
+.graph-status{padding:9px 14px;color:#60758a;font:12px/1.5 "Segoe UI",sans-serif;border-top:1px solid #dbe3eb}
+.knowledge-card{box-sizing:border-box;width:100%;height:100%;min-height:78px;padding:12px;display:flex;flex-direction:column;justify-content:center;gap:7px;border-style:solid;box-shadow:0 3px 10px #20344b10;overflow:hidden}
+.knowledge-card.is-selected{outline:3px solid #e9a036;outline-offset:4px}
+.knowledge-title{font:inherit;line-height:1.45;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.kind-label{font-size:10px;font-weight:600;letter-spacing:.3px;align-self:flex-start;padding:2px 6px;border-radius:4px;color:#24496b;background:#d8e8f5;flex-shrink:0}
+.kind-label.topic{background:#e2eee5;color:#2d6142}
+.knowledge-card .react-flow__handle{width:4px;height:4px;min-width:0;min-height:0;opacity:0;pointer-events:none}
+.react-flow__controls button{padding:0;color:#25445e;background:white}
+.workspace-origin{position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:190px;text-align:center;padding:14px 10px;border:1px dashed #839bb3;border-radius:16px;background:#edf3f8;color:#355570;font-size:12px;pointer-events:none}
+.workspace-origin span{display:block;font-weight:600;margin-top:5px;overflow-wrap:anywhere}
+.canvas-empty{position:absolute;inset:45% 0 auto;text-align:center;color:#74899c;pointer-events:none}

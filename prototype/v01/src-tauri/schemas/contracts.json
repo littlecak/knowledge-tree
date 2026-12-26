@@ -1,0 +1,506 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:knowledge-tree:v1:contracts",
+  "$defs": {
+    "Workspace": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "workspaceName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "defaultLayout": {
+          "enum": [
+            "tree",
+            "mindmap"
+          ]
+        },
+        "theme": {
+          "enum": [
+            "light",
+            "dark"
+          ]
+        },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "autoSaveDelayMs": {
+              "const": 30000
+            },
+            "consistencyCheckIntervalMs": {
+              "const": 1800000
+            },
+            "showAttachments": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "autoSaveDelayMs",
+            "consistencyCheckIntervalMs",
+            "showAttachments"
+          ],
+          "additionalProperties": false
+        },
+        "state": {
+          "type": "object",
+          "properties": {
+            "recentItems": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "nodeId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "accessedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "nodeId",
+                  "accessedAt"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "searchHistory": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "recentItems",
+            "searchHistory"
+          ],
+          "additionalProperties": false
+        },
+        "viewState": {
+          "type": "object",
+          "properties": {
+            "tree": {
+              "$ref": "#/$defs/Viewport"
+            },
+            "mindmap": {
+              "$ref": "#/$defs/Viewport"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "workspaceId",
+        "workspaceName",
+        "createdAt",
+        "defaultLayout",
+        "theme",
+        "settings",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "Viewport": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "zoom": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "direction": {
+          "enum": [
+            "TB",
+            "LR"
+          ]
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "zoom"
+      ],
+      "additionalProperties": false
+    },
+    "Style": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          ]
+        },
+        "height": {
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          ]
+        },
+        "backgroundColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "textColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "borderColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "borderWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fontSize": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "fontWeight": {
+          "enum": [
+            "normal",
+            "bold"
+          ]
+        },
+        "shape": {
+          "enum": [
+            "rectangle",
+            "rounded",
+            "circle"
+          ]
+        },
+        "edgeColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "edgeStyle": {
+          "enum": [
+            "straight",
+            "curve",
+            "step"
+          ]
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "Node": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "nodeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "nodeKind": {
+          "enum": [
+            "category",
+            "topic"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "style": {
+          "$ref": "#/$defs/Style"
+        },
+        "styleInheritance": {
+          "enum": [
+            "parent",
+            "none"
+          ]
+        },
+        "childStyleDefaults": {
+          "$ref": "#/$defs/Style"
+        },
+        "viewState": {
+          "type": "object",
+          "properties": {
+            "tree": {
+              "type": "object",
+              "properties": {
+                "collapsed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            },
+            "mindmap": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                },
+                "collapsed": {
+                  "type": "boolean"
+                },
+                "positionMode": {
+                  "enum": [
+                    "auto",
+                    "manual"
+                  ]
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "nodeId",
+        "nodeKind",
+        "title",
+        "createdAt",
+        "updatedAt",
+        "sortOrder",
+        "tags",
+        "style",
+        "viewState"
+      ],
+      "additionalProperties": false
+    },
+    "Document": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "document": {
+          "$ref": "#/$defs/PMNode"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "document",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "PMNode": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "doc",
+            "paragraph",
+            "heading",
+            "text",
+            "hardBreak",
+            "bulletList",
+            "orderedList",
+            "listItem",
+            "taskList",
+            "taskItem",
+            "blockquote",
+            "codeBlock",
+            "horizontalRule",
+            "table",
+            "tableRow",
+            "tableHeader",
+            "tableCell",
+            "resourceImage",
+            "resourceLink",
+            "inlineMath",
+            "blockMath"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "attrs": {
+          "type": "object"
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "enum": [
+                  "bold",
+                  "italic",
+                  "strike",
+                  "underline",
+                  "textStyle",
+                  "link"
+                ]
+              },
+              "attrs": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PMNode"
+          }
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "Resource": {
+      "type": "object",
+      "properties": {
+        "resourceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "resourceType": {
+          "enum": [
+            "image",
+            "attachment",
+            "webpage",
+            "video"
+          ]
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relativePath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "resourceId",
+        "resourceType",
+        "displayName"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "resourceType": {
+                "enum": [
+                  "image",
+                  "attachment"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "relativePath"
+            ],
+            "not": {
+              "required": [
+                "url"
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "url"
+            ],
+            "not": {
+              "required": [
+                "relativePath"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ResourceManifest": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Resource"
+          }
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "resources"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
