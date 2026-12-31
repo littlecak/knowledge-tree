@@ -35,7 +35,10 @@ impl EventStream {
         let (tx, rx): (SyncSender<notify::Result<Event>>, _) = mpsc::sync_channel(8192);
         let lost = Arc::new(AtomicBool::new(false));
         let l = lost.clone();
-        let mut watcher = notify::recommended_watcher(move |event| {
+        let mut watcher = notify::recommended_watcher(move |event: notify::Result<Event>| {
+            if matches!(&event, Ok(e) if matches!(e.kind, EventKind::Access(_))) {
+                return;
+            }
             if tx.try_send(event).is_err() {
                 l.store(true, Ordering::Release);
             }
@@ -48,6 +51,11 @@ impl EventStream {
             .watch(root, RecursiveMode::Recursive)
             .map_err(|e| AppError::new("WATCH_ERROR", e.to_string(), Some(root)))?;
         Ok(Self { watcher, rx, lost })
+    }
+
+    pub fn clear_before_full_scan(&self) {
+        while self.rx.try_recv().is_ok() {}
+        self.lost.store(false, Ordering::Release);
     }
 }
 pub struct Monitor {

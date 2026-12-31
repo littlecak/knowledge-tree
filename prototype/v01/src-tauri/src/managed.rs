@@ -398,21 +398,77 @@ pub(crate) fn publish(
             .ok_or_else(|| invalid(&path))?,
         None => 1,
     };
-    let records = record_entries(
-        root,
-        &path,
-        previous.map(|(state, _)| state),
-        &entries,
-        &paths,
-    )?;
-    let stored = StoredState {
-        schema_version: 2,
-        workspace_id: id,
-        generation,
-        entries: records,
-        pending,
+
+    // Fast incremental path: when schema v2 paths are unchanged and no entry keys were
+    // added or removed (typical for workspace_set_view / node_set_view / style / order),
+    // update only the modified entries while preserving full disk verification.
+    let state = if let Some((prev_state, _)) = previous.filter(|(s, _)| {
+        s.stored.schema_version == 2
+            && s.paths == paths
+            && s.entries.len() == entries.len()
+            && pending.as_ref().is_none_or(Pending::valid)
+            && entries.keys().all(|k| s.entries.contains_key(k))
+    }) {
+        let mut next_stored = prev_state.stored.clone();
+        next_stored.generation = generation;
+        next_stored.pending = pending.clone();
+        for (key, hash) in &entries {
+            if prev_state.entries.get(key) == Some(hash) {
+                continue;
+            }
+            if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err(invalid(&path));
+            }
+            let lower = hash.to_ascii_lowercase();
+            match next_stored.entries.get_mut(key) {
+                Some(StoredEntry::Record(rec)) => {
+                    let target = root.join(&rec.relative_path);
+                    let (_, current) = read_version(&target)?;
+                    if !current.sha256.eq_ignore_ascii_case(&lower) {
+                        return Err(AppError::new(
+                            "MANAGED_EXTERNAL",
+                            "受管理文件与待发布指纹不一致；保留原凭据",
+                            Some(&target),
+                        ));
+                    }
+                    rec.sha256 = lower;
+                    rec.size = current.size;
+                }
+                Some(StoredEntry::Legacy(old)) => {
+                    *old = lower;
+                }
+                None => return Err(invalid(&path)),
+            }
+        }
+        ManagedState {
+            generation,
+            entries: entries
+                .into_iter()
+                .map(|(k, v)| (k, v.to_ascii_lowercase()))
+                .collect(),
+            paths: prev_state.paths.clone(),
+            pending,
+            stored: next_stored,
+            path_index: prev_state.path_index.clone(),
+            id_index: prev_state.id_index.clone(),
+        }
+    } else {
+        let records = record_entries(
+            root,
+            &path,
+            previous.map(|(state, _)| state),
+            &entries,
+            &paths,
+        )?;
+        let stored = StoredState {
+            schema_version: 2,
+            workspace_id: id,
+            generation,
+            entries: records,
+            pending,
+        };
+        decode(stored, id).ok_or_else(|| invalid(&path))?
     };
-    let state = decode(stored, id).ok_or_else(|| invalid(&path))?;
     if let Some((_, expected)) = previous {
         let operation = Uuid::new_v4();
         let temporary = directory.join(format!(".managed-{operation}.tmp"));

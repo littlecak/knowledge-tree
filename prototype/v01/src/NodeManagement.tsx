@@ -1,6 +1,8 @@
-import {useEffect, useState} from "react";
+import {memo, useEffect, useMemo, useState} from "react";
 import {invoke} from "@tauri-apps/api/core";
 import type {AppError, NodeDto, Snapshot} from "./types";
+
+const MAX_DESTINATION_OPTIONS = 300;
 
 interface TrashEntry {
   trashId: string;
@@ -21,7 +23,7 @@ interface Props {
   onAction: (command: string, args: Record<string, unknown>) => void;
 }
 
-export function NodeManagement({snapshot,node,enabled,writable,onAction}: Props) {
+export const NodeManagement = memo(function NodeManagement({snapshot,node,enabled,writable,onAction}: Props) {
   const [target, setTarget] = useState("");
   const [trash, setTrash] = useState<TrashEntry[]>([]);
   const [duplicates, setDuplicates] = useState<DuplicateCandidate[]>([]);
@@ -30,6 +32,35 @@ export function NodeManagement({snapshot,node,enabled,writable,onAction}: Props)
   const movable = node?.availability === "available";
   const canWrite = enabled && writable;
   const hasDuplicates = snapshot.issues.some(issue => issue.code === "ID_DUPLICATE");
+
+  const destinationOptions = useMemo(() => {
+    if (!movable || !node) return { items: [] as NodeDto[], total: 0 };
+    const valid: NodeDto[] = [];
+    const prefix = node.relativePath + "/";
+    for (const parent of snapshot.nodes) {
+      if (
+        parent.availability === "available" &&
+        parent.nodeId !== node.nodeId &&
+        !parent.relativePath.startsWith(prefix) &&
+        (node.nodeKind === "topic" || parent.nodeKind === "category")
+      ) {
+        valid.push(parent);
+      }
+    }
+    if (valid.length <= MAX_DESTINATION_OPTIONS) return { items: valid, total: valid.length };
+    const shown: NodeDto[] = [];
+    const seen = new Set<string>();
+    for (const item of valid) {
+      if (item.parentId === null || item.nodeId === target) {
+        if (!seen.has(item.nodeId)) { seen.add(item.nodeId); shown.push(item); }
+      }
+    }
+    for (const item of valid) {
+      if (shown.length >= 200) break;
+      if (!seen.has(item.nodeId)) { seen.add(item.nodeId); shown.push(item); }
+    }
+    return { items: shown, total: valid.length };
+  }, [snapshot.nodes, movable, node, target]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -61,11 +92,10 @@ export function NodeManagement({snapshot,node,enabled,writable,onAction}: Props)
       <label>移动到
         <select data-testid="node-destination" value={target} onChange={event => setTarget(event.target.value)}>
           <option value="">知识库根目录</option>
-          {snapshot.nodes.filter(parent => parent.availability === "available"
-            && parent.nodeId !== node.nodeId
-            && !parent.relativePath.startsWith(node.relativePath + "/")
-            && (node.nodeKind === "topic" || parent.nodeKind === "category"))
-            .map(parent => <option key={parent.nodeId} value={parent.nodeId}>{parent.relativePath}</option>)}
+          {destinationOptions.items.map(parent => <option key={parent.nodeId} value={parent.nodeId}>{parent.relativePath}</option>)}
+          {destinationOptions.total > destinationOptions.items.length && (
+            <option value="" disabled>已展示 {destinationOptions.items.length} / 共 {destinationOptions.total} 个候选目录</option>
+          )}
         </select>
       </label>
       <div className="actions">
@@ -101,4 +131,4 @@ export function NodeManagement({snapshot,node,enabled,writable,onAction}: Props)
     </details>}
     {error&&<p role="status">{error}</p>}
   </>;
-}
+});

@@ -85,7 +85,7 @@ fn replacement_checks(root: &Path, path: &Path, id: Uuid) -> AppResult<Vec<Check
         .collect()
 }
 
-fn replace_json(path: &Path, expected: &[u8], candidate: &Value, op_id: Uuid) -> AppResult<()> {
+pub(super) fn replace_json(path: &Path, expected: &[u8], candidate: &Value, op_id: Uuid) -> AppResult<()> {
     let [temporary, backup] = replacement_files(path, op_id);
     storage::write_new(&temporary, candidate)?;
     let expected_bytes = storage::encoded(candidate)?;

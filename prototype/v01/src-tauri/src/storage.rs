@@ -677,8 +677,16 @@ impl WorkspaceSession {
             updated_at: stamp.clone(),
             sort_order: 100.0,
             tags: vec![],
-            style: json!({}),
-            view_state: json!({"tree":{"collapsed":false},"mindmap":{"collapsed":false}}),
+            style: NodeStyle::default(),
+            view_state: NodeViewState {
+                tree: Some(TreeNodeViewState {
+                    collapsed: Some(false),
+                }),
+                mindmap: Some(MindmapNodeViewState {
+                    collapsed: Some(false),
+                    ..Default::default()
+                }),
+            },
             style_inheritance: None,
             child_style_defaults: None,
         };

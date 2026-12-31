@@ -171,6 +171,9 @@ impl Active {
         if engine.access().role() == WorkspaceRole::Writer {
             progress(&app, Some(&id), "Initializing");
         }
+        if !engine.fixture_mode {
+            stream.clear_before_full_scan();
+        }
         engine.finish_open();
         let scan_and_initialization_ms = scan_started.elapsed().as_millis() as u64;
         progress(&app, Some(&id), "Indexing");
@@ -476,6 +479,77 @@ async fn node_restore(
 }
 
 #[tauri::command]
+async fn workspace_set_view(
+    state: State<'_, Active>,
+    session_id: String,
+    default_layout: Option<crate::models::LayoutMode>,
+    view_state: Option<crate::models::WorkspaceViewState>,
+) -> AppResult<Snapshot> {
+    engine(&state, &session_id, |e| {
+        e.set_workspace_view(default_layout, view_state)
+    })
+}
+
+#[tauri::command]
+async fn node_set_view(
+    state: State<'_, Active>,
+    session_id: String,
+    updates: Vec<crate::sync::NodeViewUpdate>,
+) -> AppResult<Snapshot> {
+    engine(&state, &session_id, |e| e.set_node_view(updates))
+}
+
+#[tauri::command]
+async fn node_set_order(
+    state: State<'_, Active>,
+    session_id: String,
+    parent_id: Option<String>,
+    orders: Vec<crate::sync::NodeOrderItem>,
+) -> AppResult<Snapshot> {
+    engine(&state, &session_id, |e| {
+        e.set_node_order(parent_id.as_deref(), orders)
+    })
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn node_set_style(
+    state: State<'_, Active>,
+    session_id: String,
+    node_id: String,
+    style: Option<serde_json::Value>,
+    reset_style: Option<bool>,
+    style_inheritance: Option<serde_json::Value>,
+    child_style_defaults: Option<serde_json::Value>,
+    clear_child_style_defaults: Option<bool>,
+) -> AppResult<Snapshot> {
+    engine(&state, &session_id, |e| {
+        e.set_node_style(
+            &node_id,
+            style,
+            reset_style,
+            style_inheritance,
+            child_style_defaults,
+            clear_child_style_defaults,
+        )
+    })
+}
+
+#[tauri::command]
+async fn node_apply_styles(
+    state: State<'_, Active>,
+    session_id: String,
+    node_ids: Vec<String>,
+    style: serde_json::Value,
+    include_dimensions: Option<bool>,
+    replace_existing: Option<bool>,
+) -> AppResult<crate::sync::StyleApplyResult> {
+    engine(&state, &session_id, |e| {
+        e.apply_node_styles(node_ids, style, include_dimensions, replace_existing)
+    })
+}
+
+#[tauri::command]
 async fn node_trash_list(
     state: State<'_, Active>,
     session_id: String,
@@ -777,6 +851,7 @@ pub fn run() {
         workspace_create,
         workspace_open,
         workspace_close,
+        workspace_set_view,
         workspace_registry_list,
         workspace_registry_add,
         workspace_registry_remove,
@@ -785,6 +860,10 @@ pub fn run() {
         node_rename,
         node_move,
         node_change_kind,
+        node_set_view,
+        node_set_order,
+        node_set_style,
+        node_apply_styles,
         node_trash,
         node_restore,
         node_trash_list,
@@ -813,6 +892,7 @@ pub fn run() {
         workspace_create,
         workspace_open,
         workspace_close,
+        workspace_set_view,
         workspace_registry_list,
         workspace_registry_add,
         workspace_registry_remove,
@@ -821,6 +901,10 @@ pub fn run() {
         node_rename,
         node_move,
         node_change_kind,
+        node_set_view,
+        node_set_order,
+        node_set_style,
+        node_apply_styles,
         node_trash,
         node_restore,
         node_trash_list,

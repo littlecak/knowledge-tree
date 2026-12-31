@@ -351,3 +351,119 @@ node scripts/v06-regression.mjs (Join-Path $runDir 'v01-v05') $standardExe $isol
 性能脚本默认生成 100、1,000 与 10,000 个节点，可在 `performance` 后传指定节点数重测。启动至主窗口显示、打开后的基础界面、首次树数据、完整扫描、初始化与索引耗时分别记录。隔离构建用于启动及操作中断断点，正常桌面程序使用标准构建。
 
 [D1-04 开发报告](../../docs/V1.0/阶段一/D1-04开发报告.md) · [测试结果](../../docs/V1.0/阶段一/D1-04测试结果.md) · [阶段一综合验收](../../docs/V1.0/阶段一/阶段一综合验收报告.md) · [批准延期记录](../../docs/V1.0/阶段一/阶段一开发准入及延期验收记录.md)
+
+
+## V1.0 阶段二 · D2-01
+
+本任务在阶段一（`c47dc88`）基础上补齐双布局完整交互、任意分支展开/折叠与可见子图裁剪、节点右键菜单、`Ctrl+0` 适配、隐藏节点定位自动展开、合规拖动与分布局状态持久化，严格复用冻结 `src-tauri/schemas/contracts.json`，不新增依赖。
+
+- **后端写接口**：新增 `workspace_set_view`（持久化 `workspace.json` 的 `defaultLayout` 与 `viewState.tree/mindmap`）、`node_set_view`（单节点或批量持久化 `viewState.tree.collapsed` 与 `viewState.mindmap` 的 `collapsed`/`x`/`y`/`positionMode`）、`node_set_order`（严格校验同父、无重复、无跨父移动后更新兄弟节点 `sortOrder`）。全部统一经由 Writer 权限、会话/阶段与 A13 受管状态校验，采用 Schema 校验 + 原子替换并同步更新 `managed-state.json` 与 `epoch`。
+- **前端画布交互与合规拖动**：折叠分支的所有后代不传入 React Flow 与布局 Worker；仅 Writer 持久化视图状态（用户平移/缩放防抖落盘并在切库/关窗前排空，自动打开初始化不触发误写），Reader 全部交互仅保留在内存且禁止拖动与写菜单项；树形布局支持同级拖动重排并拒绝跨父拖动；思维导图支持自由拖动保存 `manual` 坐标、增量排布保留手动位置，并提供经明确确认后重置的「重新自动排布」入口。
+
+### D2-01 复现命令
+
+在 `prototype/v01` 下使用 Windows 11 x64、MSVC / Windows SDK、Rust、Node.js 与本机 WebView2 运行（测试全部使用独立临时 NTFS 夹具、临时 WebView2 缓存及 `KG_LOCAL_CONFIG_DIR` 隔离本机配置）：
+
+~~~powershell
+$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
+cargo test --locked --manifest-path src-tauri/Cargo.toml --no-default-features
+npm.cmd run test:layout
+npm.cmd run test:document
+npm.cmd run build
+npm.cmd run tauri -- build --debug --no-bundle
+
+$runDir = Join-Path $env:TEMP ('kg-d2-01-reproduce-' + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $runDir | Out-Null
+$exe = (Resolve-Path 'src-tauri/target/debug/knowledge-tree-v01.exe').Path
+$env:KG_LOCAL_CONFIG_DIR = Join-Path $runDir 'app-local-config'
+
+node scripts/d2-01-desktop-verify.mjs (Join-Path $runDir 'd2-01') $exe
+node scripts/d1-04-desktop.mjs (Join-Path $runDir 'd1-04-standard') $exe standard
+node scripts/d1-01-desktop-verify.mjs (Join-Path $runDir 'd1-01-standard') $exe standard
+~~~
+
+注：历史 `scripts/v02-desktop-verify.mjs` 编写于 V05 自动登记及 D2-01 `workspace.json` 视图持久化之前，且直接读写 `../../docs/MVP-01/evidence-v02`。复跑时须在独立临时工作目录中执行（不要污染 `docs/MVP-01/`），并参考 `docs/V1.0/阶段二/D2-01测试结果.md` 中关于标准构建适配的说明。
+
+[D2-01 开发报告](../../docs/V1.0/阶段二/D2-01开发报告.md) · [D2-01 测试结果](../../docs/V1.0/阶段二/D2-01测试结果.md)
+
+
+## V1.0 阶段二 · D2-02
+
+本任务在 D2-01 基础上补齐 M04 完整节点样式体系、父子样式继承机制、样式复制/粘贴与明确多选目标批量样式应用，严格复用冻结 `src-tauri/schemas/contracts.json`，不新增依赖，并收口了 D2-01 复核的三项细节（切方向前清理待落盘防抖计时器、`mapNodes` 同步 `canWrite` 拖动开关、树形拖动 `node_set_order` 纳入串行写队列，以及头部阶段标更新为 `V1.0 · 阶段二`）。
+
+- **后端受控样式写入口**：新增并注册 `node_set_style`（单节点 11 项样式字段局部更新、恢复默认 `resetStyle`、`styleInheritance` 切换、`childStyleDefaults` 设置/清空）与 `node_apply_styles`（仅接受非空、无重复的明确 `nodeIds` 列表，默认仅应用外观样式不覆盖自定义宽高，可选 `includeDimensions` 同步覆盖尺寸，返回逐项结果与最新快照；全局门禁写前拒绝，单节点异常保留原件并如实回报）。全部经由 `Node` Schema 校验、`ReplaceFileW` 原子替换、A13 `managed-state.json` 更新、`epoch` 递增与 SQLite 索引同步。
+- **前端样式管理与异尺寸避让**：右侧补齐 11 项样式编辑区与来源标注（自身/继承父级/默认），节点右键新增「修改样式」入口；支持父节点默认子样式实时继承与子节点独立隔离（`none`）；支持会话内样式复制/粘贴与 `Ctrl`/`Shift` 画布明确多选批量应用（严守 SRS T68/T69，无全库/自动选子树/其他批量写入口）；异尺寸（含圆形直径取宽高较大值、大字号与粗边框）可靠触发重新测量与双布局零重叠排布；Reader 会话全部样式写控件禁用，后端兜底返回 `READ_ONLY`。
+
+### D2-02 复现命令
+
+在 `prototype/v01` 下使用 Windows 11 x64、MSVC / Windows SDK、Rust、Node.js 与本机 WebView2 运行（全部桌面脚本采用独立临时 NTFS 夹具、独立 WebView2 缓存与 `KG_LOCAL_CONFIG_DIR` 隔离本机配置）：
+
+~~~powershell
+$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
+cargo test --locked --manifest-path src-tauri/Cargo.toml --no-default-features
+npm.cmd run test:layout
+npm.cmd run test:document
+npm.cmd run build
+npm.cmd run tauri -- build --debug --no-bundle
+
+$runDir = Join-Path $env:TEMP ('kg-d2-02-reproduce-' + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $runDir | Out-Null
+$exe = (Resolve-Path 'src-tauri/target/debug/knowledge-tree-v01.exe').Path
+$env:KG_LOCAL_CONFIG_DIR = Join-Path $runDir 'app-local-config'
+
+node scripts/d2-02-desktop-verify.mjs (Join-Path $runDir 'd2-02') $exe
+node scripts/d2-01-desktop-verify.mjs (Join-Path $runDir 'd2-01') $exe
+node scripts/d1-04-desktop.mjs (Join-Path $runDir 'd1-04-standard') $exe standard
+~~~
+
+[D2-02 开发报告](../../docs/V1.0/阶段二/D2-02开发报告.md) · [D2-02 测试结果](../../docs/V1.0/阶段二/D2-02测试结果.md)
+
+
+## V1.0 阶段二 · D2-03（目标规模性能调优与阶段二综合验收）
+
+本任务完成阶段二目标规模（100 / 300 / 500 可见节点及 10,000 节点折叠库）的前后端全链路性能调优、D2-02 复核三项收口，以及阶段二综合验收与全量回归取证，严格复用冻结 `src-tauri/schemas/contracts.json`，不新增依赖。
+
+- **前端渲染与大库优化**：`KnowledgeTree.tsx` 消除平移/缩放期间 60fps 整组件重渲染（直接同步 `graph-state` 数据集与引用）、选区切换仅克隆状态真正变化的节点以保护 `KnowledgeNode` `memo`、大于等于 200 可见节点时启用 React Flow 视口裁剪并预填 `estimateNodeSize` 防止离屏节点阻塞 Worker 布局、合并连续 `workspace_set_view` 写请求；`layoutModel.ts`/`nodeMapper.ts`/`StylePanel.tsx` 将样式解析收敛为可见子图 O(visible) 与单节点祖先链 O(depth)；`mindMapLayout.ts` 引入 2D 空间哈希网格加速混合手动/自动避让；`App.tsx`/`NodeManagement.tsx` 对超大规模侧栏节点列表与目标下拉框实施按需分页筛选与 `memo` 隔离。
+- **后端热路径优化**：`index.rs`/`sync.rs`/`view_ops.rs` 对仅修改 `.kg-node.json` 视图/排序/样式字段的写入采用增量 `UPDATE nodes_index`（避免万节点全库重建 SQLite），`managed.rs` 在路径与键集合未变化时走增量指纹更新，`sync.rs` 识别 Writer 自身已提交且无告警的 `.kg-node.json` 跳过冗余父目录回扫，`watcher.rs`/`desktop.rs` 在 `notify` 回调入口过滤 `EventKind::Access(_)` 并在权威 `finish_open` 全扫前清理前置只读阶段陈旧监听积压。
+- **D2-02 复核收口**：消除 `src-tauri/src/sync.rs` 未使用导入编译告警（桌面构建零警告）；规范化 `App.tsx` 的 `selectNode` 不在状态更新器回调内执行副作用；补齐 `StylePanel.tsx`「父节点默认子样式」全部 11 项契约字段控件。
+
+### D2-03 复现命令
+
+在 `prototype/v01` 下使用 Windows 11 x64、MSVC / Windows SDK、Rust、Node.js、x64 Python 与本机 WebView2 运行（全部桌面验证使用独立本地 NTFS 临时夹具、独立临时 WebView2 目录及 `KG_LOCAL_CONFIG_DIR` 隔离本机配置；`d1-01` standard、`d1-02` standard 与 `tests/resource.rs` 的 NTFS Junction / ACL 用例需在具备普通 NTFS Junction 与 ACL 权限的本机终端执行）：
+
+~~~powershell
+$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
+$runDir = Join-Path $env:TEMP ('kg-d2-03-reproduce-' + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $runDir | Out-Null
+$env:KG_LOCAL_CONFIG_DIR = Join-Path $runDir 'app-local-config'
+$standardExe = Join-Path $runDir 'kg-d2-03-standard.exe'
+$isolatedExe = Join-Path $runDir 'kg-d2-03-isolated.exe'
+$debugExe = 'src-tauri/target/debug/knowledge-tree-v01.exe'
+
+cargo test --locked --manifest-path src-tauri/Cargo.toml --no-default-features
+npm.cmd run test:layout
+npm.cmd run test:document
+npm.cmd run build
+
+npm.cmd run tauri -- build --debug --no-bundle
+Copy-Item -LiteralPath $debugExe -Destination $standardExe
+npm.cmd run tauri -- build --debug --no-bundle --features v05-test,v06-test,d1-01-test,d1-02-test
+Copy-Item -LiteralPath $debugExe -Destination $isolatedExe
+Copy-Item -LiteralPath $standardExe -Destination $debugExe
+
+# D2-03 目标规模性能压测、万节点折叠、双进程 Reader 零写、扫描期断点与 V1 排除边界审计
+node scripts/d2-03-performance-and-acceptance.mjs (Join-Path $runDir 'd2-03') $standardExe $isolatedExe
+
+# 阶段二与阶段一核心桌面回归
+node scripts/d2-01-desktop-verify.mjs (Join-Path $runDir 'reg-d2-01') $standardExe
+node scripts/d2-02-desktop-verify.mjs (Join-Path $runDir 'reg-d2-02') $standardExe
+node scripts/d1-01-desktop-verify.mjs (Join-Path $runDir 'reg-d1-01-standard') $standardExe standard
+node scripts/d1-01-desktop-verify.mjs (Join-Path $runDir 'reg-d1-01-isolated') $isolatedExe isolated
+node scripts/d1-02-desktop-verify.mjs (Join-Path $runDir 'reg-d1-02-standard') $standardExe standard
+node scripts/d1-04-desktop.mjs (Join-Path $runDir 'reg-d1-04-standard') $standardExe standard
+node scripts/d1-04-registry-desktop.mjs (Join-Path $runDir 'reg-d1-04-registry') $standardExe
+node scripts/d1-03-index-desktop.mjs (Join-Path $runDir 'reg-d1-03-sqlite') $standardExe python 2
+node scripts/v06-desktop-verify.mjs (Join-Path $runDir 'reg-v06-standard') $standardExe
+~~~
+
+[D2-03 开发报告](../../docs/V1.0/阶段二/D2-03开发报告.md) · [D2-03 测试结果](../../docs/V1.0/阶段二/D2-03测试结果.md) · [阶段二综合验收报告](../../docs/V1.0/阶段二/阶段二综合验收报告.md) · [阶段二遗留问题与后续承接清单](../../docs/V1.0/阶段二/阶段二遗留问题与后续承接清单.md)

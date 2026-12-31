@@ -44,6 +44,24 @@ impl SyncEngine {
         self.index_projection = Some(key);
         Ok(())
     }
+
+    pub(crate) fn update_index_metadata(
+        &mut self,
+        updates: &[(String, f64, String)],
+    ) -> AppResult<()> {
+        self.authorize(None)?;
+        if updates.is_empty() {
+            return Ok(());
+        }
+        if self.index_projection.is_none() {
+            return self.refresh_index(false);
+        }
+        if try_patch_nodes_metadata(self, updates)? {
+            self.index_projection = Some(self.index_key());
+            return Ok(());
+        }
+        self.refresh_index(false)
+    }
 }
 
 fn database(session: &WorkspaceSession, writer: bool) -> AppResult<(PathBuf, Access)> {
@@ -224,6 +242,67 @@ fn literal(value: &str) -> String {
 }
 fn nullable(value: Option<&str>) -> String {
     value.map(literal).unwrap_or_else(|| "NULL".into())
+}
+
+fn try_patch_nodes_metadata(
+    engine: &SyncEngine,
+    updates: &[(String, f64, String)],
+) -> AppResult<bool> {
+    let (path, access) = database(&engine.session, true)?;
+    if access != Access::ReadWrite {
+        return Ok(false);
+    }
+    verify_existing_before_write(&path)?;
+    let connection = sqlite::Connection::open(&path, Access::ReadWrite)?;
+    connection.exec("BEGIN IMMEDIATE;")?;
+    let legacy = match verify_projection(&connection, &path, Access::ReadWrite) {
+        Ok(legacy) => legacy,
+        Err(err) => {
+            let _ = connection.exec("ROLLBACK;");
+            return Err(err);
+        }
+    };
+    if legacy {
+        let _ = connection.exec("ROLLBACK;");
+        return Ok(false);
+    }
+    let id_list = updates
+        .iter()
+        .map(|(id, _, _)| literal(id))
+        .collect::<Vec<_>>()
+        .join(",");
+    let matched = match connection.scalar(&format!(
+        "SELECT count(*) FROM nodes_index WHERE node_id IN ({id_list});"
+    )) {
+        Ok(count) => count,
+        Err(err) => {
+            let _ = connection.exec("ROLLBACK;");
+            return Err(err);
+        }
+    };
+    if matched != updates.len() as i64 {
+        let _ = connection.exec("ROLLBACK;");
+        return Ok(false);
+    }
+    use std::fmt::Write;
+    let mut sql = String::new();
+    for (id, sort_order, metadata_hash) in updates {
+        writeln!(
+            sql,
+            "UPDATE nodes_index SET sort_order={}, metadata_hash={}, scan_generation={} WHERE node_id={};",
+            sort_order,
+            literal(metadata_hash),
+            engine.snapshot.epoch,
+            literal(id)
+        )
+        .expect("String formatting");
+    }
+    sql.push_str("COMMIT;");
+    if let Err(err) = connection.exec(&sql) {
+        let _ = connection.exec("ROLLBACK;");
+        return Err(err);
+    }
+    Ok(true)
 }
 
 fn rebuild(engine: &SyncEngine) -> AppResult<()> {

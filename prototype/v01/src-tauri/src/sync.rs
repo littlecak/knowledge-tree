@@ -17,7 +17,11 @@ use std::{
 };
 use uuid::Uuid;
 mod node_ops;
+mod style_ops;
+mod view_ops;
 pub(crate) use node_ops::{DuplicateCandidate, RegenerationResult, TrashEntry};
+pub(crate) use style_ops::StyleApplyResult;
+pub(crate) use view_ops::{NodeOrderItem, NodeViewUpdate};
 pub const INTERVAL_MS: u64 = 1_800_000;
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -419,6 +423,21 @@ impl SyncEngine {
         }
     }
 
+    pub(crate) fn project_node_metadata_updates(&mut self, updates: &[(String, f64, String)]) {
+        if self.access.role() == WorkspaceRole::Writer && !self.fixture_mode {
+            let path = self.session.root.join(crate::index::PATH);
+            let result = self.update_index_metadata(updates);
+            if let Err(e) = result {
+                if e.code.starts_with("INDEX_") {
+                    self.alarm(&path, &e.code, e.message);
+                }
+            } else {
+                self.alarms.remove(&self.rel(&path));
+            }
+            self.snapshot.issues = self.alarms.values().cloned().collect();
+        }
+    }
+
     pub(crate) fn publish_managed(&mut self) -> AppResult<()> {
         self.authorize(None)?;
         if self.fixture_mode {
@@ -428,6 +447,9 @@ impl SyncEngine {
             return Ok(());
         }
         let (mut entries, mut paths) = self.managed_baseline();
+        if let Some(workspace_sha) = self.hashes.get("workspace.json") {
+            entries.insert("workspace.json".into(), workspace_sha.clone());
+        }
         let previous = self.published.as_ref().map(|(state, _)| state);
         for node in &self.snapshot.nodes {
             let id = &node.node.node_id;
@@ -509,6 +531,9 @@ impl SyncEngine {
     fn commit_operation(&mut self, operation: &Operation, completed: bool) -> AppResult<()> {
         let root = self.session.root.clone();
         let (mut entries, mut paths) = self.managed_baseline();
+        if let Some(workspace_sha) = self.hashes.get("workspace.json") {
+            entries.insert("workspace.json".into(), workspace_sha.clone());
+        }
         if completed {
             self.journal
                 .as_mut()
@@ -1515,7 +1540,9 @@ impl SyncEngine {
             }
             if p.file_name().is_some_and(|n| {
                 let s = n.to_string_lossy();
-                s.starts_with(".kg-save-") || s.starts_with(".kg-resource-")
+                s.starts_with(".kg-save-")
+                    || s.starts_with(".kg-resource-")
+                    || s.starts_with(".kg-managed-")
             }) {
                 continue;
             }
@@ -1535,6 +1562,21 @@ impl SyncEngine {
                     self.alarms.remove(&rel);
                 }
                 continue;
+            }
+            // Skip redundant parent re-walk when Writer itself already committed this exact
+            // .kg-node.json hash and no anomaly alarm is active for this path.
+            if self.access.role() == WorkspaceRole::Writer
+                && !self.alarms.contains_key(&rel)
+                && p.file_name().is_some_and(|n| n == ".kg-node.json")
+            {
+                if let Some(node_rel) = rel.strip_suffix("/.kg-node.json") {
+                    if let Some(known) = self.known.get(node_rel) {
+                        let key = format!("{}/.kg-node.json", known.node.node_id);
+                        if hash(p).ok().as_ref() == self.hashes.get(&key) {
+                            continue;
+                        }
+                    }
+                }
             }
             let mut dir = p.parent().unwrap_or(&self.session.root).to_path_buf();
             if rel.contains("/__kg_resources/") || rel.ends_with("/__kg_resources") {
